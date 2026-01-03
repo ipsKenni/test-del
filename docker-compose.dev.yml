@@ -1,0 +1,57 @@
+# Development Docker Compose Override
+# Use: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  # =============================================================================
+  # PHP-FPM - Laravel API Server (Development)
+  # =============================================================================
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile.dev
+    volumes:
+      - ./:/var/www/html
+      - ./docker/api/php.dev.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+      - /var/www/html/vendor  # Exclude vendor from bind mount
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - DB_CONNECTION=mysql
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=${DB_DATABASE:-offtodo}
+      - DB_USERNAME=${DB_USERNAME:-offtodo}
+      - DB_PASSWORD=${DB_PASSWORD:-secret}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CACHE_STORE=redis
+      - QUEUE_CONNECTION=redis
+      - SESSION_DRIVER=redis
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  # =============================================================================
+  # Queue Worker (Development)
+  # =============================================================================
+  queue:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile.dev
+    command: php artisan queue:work --sleep=3 --tries=3
+    volumes:
+      - ./:/var/www/html
+      - /var/www/html/vendor
+    environment:
+      - APP_ENV=local
+      - DB_CONNECTION=mysql
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=${DB_DATABASE:-offtodo}
+      - DB_USERNAME=${DB_USERNAME:-offtodo}
+      - DB_PASSWORD=${DB_PASSWORD:-secret}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - QUEUE_CONNECTION=redis
