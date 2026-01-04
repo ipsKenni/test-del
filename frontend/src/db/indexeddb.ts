@@ -112,7 +112,29 @@ class IndexedDBManager {
     return this.transaction('todoLists', 'readonly', (store) => store.get(localId))
   }
 
+  // Suche Liste nach Server-ID
+  async getTodoListByServerId(serverId: number): Promise<TodoList | undefined> {
+    const allLists = await this.getAllTodoLists()
+    return allLists.find(l => l.id === serverId)
+  }
+
   async saveTodoList(todoList: TodoList): Promise<TodoList> {
+    if (!todoList._localId) {
+      todoList._localId = this.generateUUID()
+    }
+    await this.transaction('todoLists', 'readwrite', (store) => store.put(todoList))
+    return todoList
+  }
+
+  // Speichere oder aktualisiere Liste basierend auf Server-ID
+  async upsertTodoListByServerId(todoList: TodoList): Promise<TodoList> {
+    if (typeof todoList.id === 'number') {
+      const existing = await this.getTodoListByServerId(todoList.id)
+      if (existing) {
+        // Existierende Liste aktualisieren
+        todoList._localId = existing._localId
+      }
+    }
     if (!todoList._localId) {
       todoList._localId = this.generateUUID()
     }
@@ -159,7 +181,18 @@ class IndexedDBManager {
 
   async getTodosByListId(listLocalId: string): Promise<Todo[]> {
     const allTodos = await this.getAllTodos()
-    return allTodos.filter((todo) => todo.todo_list_id === listLocalId || todo._localId?.startsWith(listLocalId))
+    // Suche Liste um server ID zu bekommen
+    const list = await this.getTodoList(listLocalId)
+    
+    return allTodos.filter((todo) => {
+      // Vergleich mit lokaler ID
+      if (todo.todo_list_id === listLocalId) return true
+      // Vergleich mit Server ID (als Zahl oder String)
+      if (list?.id && (todo.todo_list_id === list.id || todo.todo_list_id === String(list.id))) return true
+      // Vergleich mit nummerischer Server ID
+      if (list?.id && typeof list.id === 'number' && todo.todo_list_id === list.id) return true
+      return false
+    })
   }
 
   async getTodosByListServerId(listId: number): Promise<Todo[]> {
@@ -171,7 +204,29 @@ class IndexedDBManager {
     return this.transaction('todos', 'readonly', (store) => store.get(localId))
   }
 
+  // Suche Todo nach Server-ID
+  async getTodoByServerId(serverId: number): Promise<Todo | undefined> {
+    const allTodos = await this.getAllTodos()
+    return allTodos.find(t => t.id === serverId)
+  }
+
   async saveTodo(todo: Todo): Promise<Todo> {
+    if (!todo._localId) {
+      todo._localId = this.generateUUID()
+    }
+    await this.transaction('todos', 'readwrite', (store) => store.put(todo))
+    return todo
+  }
+
+  // Speichere oder aktualisiere Todo basierend auf Server-ID
+  async upsertTodoByServerId(todo: Todo): Promise<Todo> {
+    if (typeof todo.id === 'number') {
+      const existing = await this.getTodoByServerId(todo.id)
+      if (existing) {
+        // Existierendes Todo aktualisieren
+        todo._localId = existing._localId
+      }
+    }
     if (!todo._localId) {
       todo._localId = this.generateUUID()
     }
@@ -218,6 +273,31 @@ class IndexedDBManager {
 
   async clearSyncQueue(): Promise<void> {
     await this.transaction('syncQueue', 'readwrite', (store) => store.clear())
+  }
+
+  // Clear all synced data (but keep unsynced local changes)
+  async clearSyncedData(): Promise<void> {
+    // Clear synced lists
+    const lists = await this.getAllTodoLists()
+    for (const list of lists) {
+      if (list._synced) {
+        await this.transaction('todoLists', 'readwrite', (store) => store.delete(list._localId!))
+      }
+    }
+    // Clear synced todos
+    const todos = await this.getAllTodos()
+    for (const todo of todos) {
+      if (todo._synced) {
+        await this.transaction('todos', 'readwrite', (store) => store.delete(todo._localId!))
+      }
+    }
+  }
+
+  // Clear ALL data (for fresh start)
+  async clearAllData(): Promise<void> {
+    await this.clearTodoLists()
+    await this.clearTodos()
+    await this.clearSyncQueue()
   }
 
   // ==========================================================================

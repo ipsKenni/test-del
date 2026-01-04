@@ -74,8 +74,8 @@ async function logout() {
 </script>
 
 <template>
-  <v-app>
-    <v-app-bar color="primary" dark>
+  <div class="lists-view d-flex flex-column" style="height: 100vh; overflow: hidden;">
+    <v-app-bar color="primary" dark density="comfortable">
       <v-app-bar-title>OffTodo</v-app-bar-title>
 
       <template #append>
@@ -113,119 +113,125 @@ async function logout() {
       </template>
     </v-app-bar>
 
-    <v-main>
-      <v-container>
-        <!-- Error Alert -->
-        <v-alert
-          v-if="error"
-          type="error"
-          variant="tonal"
-          class="mb-4"
-          closable
-        >
-          {{ error }}
-        </v-alert>
-
-        <!-- Auth Notice -->
-        <v-alert
-          v-if="!isAuthenticated"
-          type="info"
-          variant="tonal"
-          class="mb-4"
-        >
-          <v-row align="center">
-            <v-col>
-              Melde dich an, um deine Listen mit dem Server zu synchronisieren.
-            </v-col>
-            <v-col cols="auto">
-              <v-btn
-                color="primary"
-                variant="elevated"
-                :to="{ name: 'login' }"
-              >
-                Anmelden
-              </v-btn>
-            </v-col>
-          </v-row>
-        </v-alert>
-
-        <!-- Loading Skeleton -->
-        <template v-if="loading && lists.length === 0">
-          <v-skeleton-loader
-            v-for="i in 3"
-            :key="i"
-            type="list-item-two-line"
-            class="mb-2"
-          />
-        </template>
-
-        <!-- Empty State -->
-        <v-card
-          v-else-if="lists.length === 0"
-          class="pa-8 text-center"
-          variant="tonal"
-        >
-          <v-icon size="64" color="grey-lighten-1" class="mb-4">
-            mdi-clipboard-list-outline
-          </v-icon>
-          <h3 class="text-h5 mb-2">Keine Listen vorhanden</h3>
-          <p class="text-grey mb-4">
-            Erstelle deine erste To-Do Liste
-          </p>
-          <v-btn
-            color="primary"
-            prepend-icon="mdi-plus"
-            @click="showCreateDialog = true"
+    <v-main class="flex-grow-1 overflow-hidden">
+      <div class="d-flex flex-column h-100">
+        <!-- Static Header Section -->
+        <div class="flex-shrink-0 pa-4 pb-0">
+          <!-- Error Alert -->
+          <v-alert
+            v-if="error"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+            closable
           >
-            Liste erstellen
-          </v-btn>
-        </v-card>
+            {{ error }}
+          </v-alert>
 
-        <!-- Lists -->
-        <template v-else>
-          <v-list lines="two">
-            <v-list-item
-              v-for="list in lists"
-              :key="list._localId"
-              :title="list.name"
-              :subtitle="`${list.todos_count || 0} Aufgaben`"
-              class="mb-2"
-              rounded
-              @click="openList(list._localId!)"
-            >
-              <template #prepend>
-                <v-avatar color="primary">
-                  <v-icon>mdi-format-list-checks</v-icon>
-                </v-avatar>
-              </template>
-
-              <template #append>
-                <v-chip
-                  v-if="!list._synced"
-                  size="small"
-                  color="warning"
-                  class="mr-2"
+          <!-- Auth Notice -->
+          <v-alert
+            v-if="!isAuthenticated"
+            type="info"
+            variant="tonal"
+            class="mb-4"
+          >
+            <v-row align="center">
+              <v-col>
+                Melde dich an, um deine Listen mit dem Server zu synchronisieren.
+              </v-col>
+              <v-col cols="auto">
+                <v-btn
+                  color="primary"
+                  variant="elevated"
+                  :to="{ name: 'login' }"
                 >
-                  Nicht synchronisiert
-                </v-chip>
+                  Anmelden
+                </v-btn>
+              </v-col>
+            </v-row>
+          </v-alert>
+        </div>
 
-                <v-btn
-                  icon="mdi-pencil"
-                  variant="text"
-                  size="small"
-                  @click.stop="openEditDialog(list._localId!, list.name)"
-                />
-                <v-btn
-                  icon="mdi-delete"
-                  variant="text"
-                  size="small"
-                  color="error"
-                  @click.stop="confirmDelete(list._localId!)"
-                />
-              </template>
-            </v-list-item>
-          </v-list>
-        </template>
+        <!-- Scrollable Lists Section -->
+        <div class="flex-grow-1 overflow-y-auto pa-4 pt-0">
+          <!-- Loading Skeleton -->
+          <template v-if="loading && lists.length === 0">
+            <v-skeleton-loader
+              v-for="i in 3"
+              :key="i"
+              type="list-item-two-line"
+              class="mb-2"
+            />
+          </template>
+
+          <!-- Empty State -->
+          <v-card
+            v-else-if="lists.length === 0"
+            class="pa-8 text-center"
+            variant="tonal"
+          >
+            <v-icon size="64" color="grey-lighten-1" class="mb-4">
+              mdi-clipboard-list-outline
+            </v-icon>
+            <h3 class="text-h5 mb-2">Keine Listen vorhanden</h3>
+            <p class="text-grey mb-4">
+              Erstelle deine erste To-Do Liste
+            </p>
+            <v-btn
+              color="primary"
+              prepend-icon="mdi-plus"
+              @click="showCreateDialog = true"
+            >
+              Liste erstellen
+            </v-btn>
+          </v-card>
+
+          <!-- Lists -->
+          <template v-else>
+            <v-list lines="two">
+              <v-list-item
+                v-for="list in lists"
+                :key="list._localId"
+                :title="list.name"
+                :subtitle="`${list.todos_count || 0} Aufgaben`"
+                class="mb-2"
+                rounded
+                @click="openList(list._localId!)"
+              >
+                <template #prepend>
+                  <v-avatar color="primary">
+                    <v-icon>mdi-format-list-checks</v-icon>
+                  </v-avatar>
+                </template>
+
+                <template #append>
+                  <v-chip
+                    v-if="!list._synced"
+                    size="small"
+                    color="warning"
+                    class="mr-2"
+                  >
+                    Nicht synchronisiert
+                  </v-chip>
+
+                  <v-btn
+                    icon="mdi-pencil"
+                    variant="text"
+                    size="small"
+                    @click.stop="openEditDialog(list._localId!, list.name)"
+                  />
+                  <v-btn
+                    icon="mdi-delete"
+                    variant="text"
+                    size="small"
+                    color="error"
+                    @click.stop="confirmDelete(list._localId!)"
+                  />
+                </template>
+              </v-list-item>
+            </v-list>
+          </template>
+        </div>
 
         <!-- FAB for creating new list -->
         <v-btn
@@ -236,9 +242,10 @@ async function logout() {
           position="fixed"
           location="bottom end"
           class="ma-4"
+          style="z-index: 1000;"
           @click="showCreateDialog = true"
         />
-      </v-container>
+      </div>
     </v-main>
 
     <!-- Create Dialog -->
@@ -309,5 +316,5 @@ async function logout() {
         </v-card-actions>
       </v-card>
     </v-dialog>
-  </v-app>
+  </div>
 </template>

@@ -229,10 +229,18 @@ class SyncService {
         await db.removeFromSyncQueue(operation.localId)
         result.synced++
       } catch (error) {
-        result.failed++
-        result.errors.push(
-          `Failed to sync ${operation.entity} (${operation.type}): ${error instanceof Error ? error.message : 'Unknown error'}`
-        )
+        // Bei 404 Fehlern: Operation aus Queue entfernen (Item existiert nicht mehr)
+        const axiosError = error as { response?: { status?: number } }
+        if (axiosError.response?.status === 404) {
+          console.warn(`Sync: Item not found (404), removing from queue: ${operation.entity} ${operation.type}`)
+          await db.removeFromSyncQueue(operation.localId)
+          result.synced++
+        } else {
+          result.failed++
+          result.errors.push(
+            `Failed to sync ${operation.entity} (${operation.type}): ${error instanceof Error ? error.message : 'Unknown error'}`
+          )
+        }
       }
     }
   }
@@ -310,34 +318,27 @@ class SyncService {
     // Fetch all lists from server
     const serverLists = await api.getLists()
 
-    // Clear existing synced data and store server data
-    const existingLists = await db.getAllTodoLists()
-
-    // Merge: keep unsynced local lists, update synced ones
+    // Merge: Server-Daten mit lokalen Daten synchronisieren
     for (const serverList of serverLists) {
-      const localList = existingLists.find(
-        l => l.id === serverList.id || (l._synced === false && l.name === serverList.name)
-      )
-
       const listToSave: TodoList = {
         ...serverList,
-        _localId: localList?._localId || db.generateUUID(),
         _synced: true,
         _deleted: false,
       }
 
-      await db.saveTodoList(listToSave)
+      // Upsert: aktualisiert existierende oder erstellt neue
+      await db.upsertTodoListByServerId(listToSave)
 
       // Fetch todos for each list
       const serverTodos = await api.getTodos(serverList.id as number)
       for (const serverTodo of serverTodos) {
         const todoToSave: Todo = {
           ...serverTodo,
-          _localId: db.generateUUID(),
           _synced: true,
           _deleted: false,
         }
-        await db.saveTodo(todoToSave)
+        // Upsert: aktualisiert existierende oder erstellt neue
+        await db.upsertTodoByServerId(todoToSave)
       }
     }
   }

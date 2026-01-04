@@ -62,7 +62,17 @@ export const useTodosStore = defineStore('todos', () => {
       const list = await db.getTodoList(localId)
       if (list) {
         currentList.value = list
-        // Load todos for this list
+        
+        // Wenn online und authentifiziert, lade Todos vom Server
+        if (syncService.isOnline() && typeof list.id === 'number') {
+          try {
+            await syncService.sync()
+          } catch (e) {
+            console.warn('Sync failed, using local data:', e)
+          }
+        }
+        
+        // Load todos for this list from IndexedDB
         const allTodos = await db.getTodosByListId(list._localId || String(list.id))
         todos.value = allTodos
       }

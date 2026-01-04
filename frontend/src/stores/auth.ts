@@ -66,6 +66,9 @@ export const useAuthStore = defineStore('auth', () => {
       // Store user locally for offline access
       await db.setMeta('user', userData)
 
+      // Clear old synced data before fresh sync
+      await db.clearSyncedData()
+
       // Start auto sync
       syncService.startAutoSync()
 

@@ -61,8 +61,8 @@ async function logout() {
 </script>
 
 <template>
-  <v-app>
-    <v-app-bar color="primary" dark>
+  <div class="list-detail-view d-flex flex-column" style="height: 100vh; overflow: hidden;">
+    <v-app-bar color="primary" dark density="comfortable">
       <v-btn icon="mdi-arrow-left" @click="goBack" />
       <v-app-bar-title>{{ currentList?.name || 'Liste' }}</v-app-bar-title>
 
@@ -95,70 +95,71 @@ async function logout() {
       </template>
     </v-app-bar>
 
-    <v-main>
-      <v-container>
-        <!-- Error Alert -->
-        <v-alert
-          v-if="error"
-          type="error"
-          variant="tonal"
-          class="mb-4"
-          closable
-        >
-          {{ error }}
-        </v-alert>
-
-        <!-- Not synced notice -->
-        <v-alert
-          v-if="currentList && !currentList._synced"
-          type="warning"
-          variant="tonal"
-          class="mb-4"
-        >
-          <v-row align="center">
-            <v-col>
-              Diese Liste wurde noch nicht mit dem Server synchronisiert.
-            </v-col>
-            <v-col v-if="isAuthenticated && isOnline" cols="auto">
-              <v-btn
-                color="warning"
-                variant="elevated"
-                size="small"
-                @click="manualSync"
-              >
-                Jetzt synchronisieren
-              </v-btn>
-            </v-col>
-          </v-row>
-        </v-alert>
-
-        <!-- Loading State -->
-        <template v-if="loading && !currentList">
-          <v-skeleton-loader type="article" />
-        </template>
-
-        <!-- List not found -->
-        <v-card
-          v-else-if="!currentList"
-          class="pa-8 text-center"
-          variant="tonal"
-        >
-          <v-icon size="64" color="grey-lighten-1" class="mb-4">
-            mdi-alert-circle-outline
-          </v-icon>
-          <h3 class="text-h5 mb-2">Liste nicht gefunden</h3>
-          <v-btn
-            color="primary"
-            class="mt-4"
-            @click="goBack"
+    <v-main class="flex-grow-1 overflow-hidden">
+      <div class="d-flex flex-column h-100">
+        <!-- Static Header Section -->
+        <div class="flex-shrink-0 pa-4 pb-0">
+          <!-- Error Alert -->
+          <v-alert
+            v-if="error"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+            closable
           >
-            Zurück zu den Listen
-          </v-btn>
-        </v-card>
+            {{ error }}
+          </v-alert>
 
-        <template v-else>
-          <!-- New Todo Input -->
-          <v-card class="mb-4">
+          <!-- Not synced notice -->
+          <v-alert
+            v-if="currentList && !currentList._synced"
+            type="warning"
+            variant="tonal"
+            class="mb-4"
+          >
+            <v-row align="center">
+              <v-col>
+                Diese Liste wurde noch nicht mit dem Server synchronisiert.
+              </v-col>
+              <v-col v-if="isAuthenticated && isOnline" cols="auto">
+                <v-btn
+                  color="warning"
+                  variant="elevated"
+                  size="small"
+                  @click="manualSync"
+                >
+                  Jetzt synchronisieren
+                </v-btn>
+              </v-col>
+            </v-row>
+          </v-alert>
+
+          <!-- Loading State -->
+          <template v-if="loading && !currentList">
+            <v-skeleton-loader type="article" />
+          </template>
+
+          <!-- List not found -->
+          <v-card
+            v-else-if="!currentList"
+            class="pa-8 text-center"
+            variant="tonal"
+          >
+            <v-icon size="64" color="grey-lighten-1" class="mb-4">
+              mdi-alert-circle-outline
+            </v-icon>
+            <h3 class="text-h5 mb-2">Liste nicht gefunden</h3>
+            <v-btn
+              color="primary"
+              class="mt-4"
+              @click="goBack"
+            >
+              Zurück zu den Listen
+            </v-btn>
+          </v-card>
+
+          <!-- New Todo Input (Static) -->
+          <v-card v-if="currentList" class="mb-4">
             <v-card-text>
               <v-form @submit.prevent="createTodo">
                 <v-text-field
@@ -183,7 +184,10 @@ async function logout() {
               </v-form>
             </v-card-text>
           </v-card>
+        </div>
 
+        <!-- Scrollable Todo List Section -->
+        <div v-if="currentList" class="flex-grow-1 overflow-y-auto pa-4 pt-0">
           <!-- Active Todos -->
           <v-card v-if="activeTodos.length > 0" class="mb-4">
             <v-card-title class="text-subtitle-1">
@@ -283,8 +287,8 @@ async function logout() {
               </v-list>
             </v-expand-transition>
           </v-card>
-        </template>
-      </v-container>
+        </div>
+      </div>
     </v-main>
-  </v-app>
+  </div>
 </template>
