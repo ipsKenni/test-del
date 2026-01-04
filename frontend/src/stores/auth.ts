@@ -62,16 +62,16 @@ export const useAuthStore = defineStore('auth', () => {
       await api.login(credentials)
       const userData = await api.getMe()
       user.value = userData
-      
+
       // Store user locally for offline access
       await db.setMeta('user', userData)
-      
+
       // Start auto sync
       syncService.startAutoSync()
-      
+
       // Initial sync
       await syncService.sync()
-      
+
       return true
     } catch (err: unknown) {
       const axiosError = err as { response?: { data?: { error?: string } } }
@@ -84,7 +84,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function logout(): Promise<void> {
     loading.value = true
-    
+
     try {
       await api.logout()
     } catch {

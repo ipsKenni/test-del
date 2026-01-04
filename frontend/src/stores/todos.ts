@@ -16,7 +16,7 @@ export const useTodosStore = defineStore('todos', () => {
   const lastSynced = ref<Date | null>(null)
 
   // Getters
-  const activeLists = computed(() => 
+  const activeLists = computed(() =>
     lists.value.filter(l => !l._deleted)
   )
 
@@ -80,7 +80,7 @@ export const useTodosStore = defineStore('todos', () => {
     try {
       const newList = await syncService.createListLocally(name)
       lists.value.push(newList)
-      
+
       // Try to sync immediately if online
       if (syncService.isOnline()) {
         await syncService.sync()
@@ -88,7 +88,7 @@ export const useTodosStore = defineStore('todos', () => {
         const freshLists = await db.getAllTodoLists()
         lists.value = freshLists
       }
-      
+
       return newList
     } catch (err) {
       error.value = 'Fehler beim Erstellen der Liste'
@@ -111,7 +111,7 @@ export const useTodosStore = defineStore('todos', () => {
           currentList.value = updatedList
         }
       }
-      
+
       if (syncService.isOnline()) {
         await syncService.sync()
       }
@@ -127,12 +127,12 @@ export const useTodosStore = defineStore('todos', () => {
     try {
       await syncService.deleteListLocally(localId)
       lists.value = lists.value.filter(l => l._localId !== localId)
-      
+
       if (currentList.value?._localId === localId) {
         currentList.value = null
         todos.value = []
       }
-      
+
       if (syncService.isOnline()) {
         await syncService.sync()
       }
@@ -153,12 +153,12 @@ export const useTodosStore = defineStore('todos', () => {
     try {
       const newTodo = await syncService.createTodoLocally(currentList.value._localId, title)
       todos.value.push(newTodo)
-      
+
       // Update list count
       if (currentList.value) {
         currentList.value.todos_count = (currentList.value.todos_count || 0) + 1
       }
-      
+
       if (syncService.isOnline()) {
         await syncService.sync()
         // Refresh todos to get server IDs
@@ -167,7 +167,7 @@ export const useTodosStore = defineStore('todos', () => {
           todos.value = freshTodos
         }
       }
-      
+
       return newTodo
     } catch (err) {
       error.value = 'Fehler beim Erstellen des Todos'
@@ -186,13 +186,13 @@ export const useTodosStore = defineStore('todos', () => {
         if (index !== -1) {
           todos.value[index] = completedTodo
         }
-        
+
         // Update list count
         if (currentList.value) {
           currentList.value.todos_count = Math.max(0, (currentList.value.todos_count || 1) - 1)
         }
       }
-      
+
       if (syncService.isOnline()) {
         await syncService.sync()
       }
@@ -208,7 +208,7 @@ export const useTodosStore = defineStore('todos', () => {
     try {
       await syncService.deleteTodoLocally(localId)
       todos.value = todos.value.filter(t => t._localId !== localId)
-      
+
       if (syncService.isOnline()) {
         await syncService.sync()
       }

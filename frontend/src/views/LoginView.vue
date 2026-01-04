@@ -35,7 +35,7 @@ async function handleLogin() {
           <v-toolbar color="primary" dark flat>
             <v-toolbar-title>OffTodo Anmeldung</v-toolbar-title>
           </v-toolbar>
-          
+
           <v-card-text>
             <v-alert
               v-if="errorMessage"

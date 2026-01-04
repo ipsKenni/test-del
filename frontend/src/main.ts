@@ -4,6 +4,9 @@ import App from './App.vue'
 import router from './router'
 import vuetify from './plugins/vuetify'
 
+// PWA Registration
+import './pwa'
+
 // Styles
 import '@mdi/font/css/materialdesignicons.css'
 import './style.css'

@@ -27,7 +27,7 @@ onMounted(async () => {
 
 async function createList() {
   if (!newListName.value.trim()) return
-  
+
   await todosStore.createList(newListName.value.trim())
   newListName.value = ''
   showCreateDialog.value = false
@@ -40,7 +40,7 @@ function openEditDialog(localId: string, name: string) {
 
 async function updateList() {
   if (!editingList.value || !editingList.value.name.trim()) return
-  
+
   await todosStore.updateList(editingList.value.localId, editingList.value.name.trim())
   showEditDialog.value = false
   editingList.value = null
@@ -53,7 +53,7 @@ function confirmDelete(localId: string) {
 
 async function deleteList() {
   if (!listToDelete.value) return
-  
+
   await todosStore.deleteList(listToDelete.value)
   showDeleteDialog.value = false
   listToDelete.value = null
@@ -77,11 +77,11 @@ async function logout() {
   <v-app>
     <v-app-bar color="primary" dark>
       <v-app-bar-title>OffTodo</v-app-bar-title>
-      
+
       <template #append>
         <v-tooltip :text="isOnline ? 'Online' : 'Offline'">
           <template #activator="{ props }">
-            <v-icon 
+            <v-icon
               v-bind="props"
               :color="isOnline ? 'success' : 'warning'"
               class="mr-2"
@@ -91,7 +91,7 @@ async function logout() {
           </template>
         </v-tooltip>
 
-        <v-btn 
+        <v-btn
           v-if="isAuthenticated"
           icon="mdi-sync"
           :loading="loading"
@@ -99,13 +99,13 @@ async function logout() {
           @click="manualSync"
         />
 
-        <v-btn 
+        <v-btn
           v-if="isAuthenticated"
           icon="mdi-logout"
           @click="logout"
         />
 
-        <v-btn 
+        <v-btn
           v-else
           icon="mdi-login"
           :to="{ name: 'login' }"
@@ -138,8 +138,8 @@ async function logout() {
               Melde dich an, um deine Listen mit dem Server zu synchronisieren.
             </v-col>
             <v-col cols="auto">
-              <v-btn 
-                color="primary" 
+              <v-btn
+                color="primary"
                 variant="elevated"
                 :to="{ name: 'login' }"
               >
@@ -160,7 +160,7 @@ async function logout() {
         </template>
 
         <!-- Empty State -->
-        <v-card 
+        <v-card
           v-else-if="lists.length === 0"
           class="pa-8 text-center"
           variant="tonal"
@@ -172,8 +172,8 @@ async function logout() {
           <p class="text-grey mb-4">
             Erstelle deine erste To-Do Liste
           </p>
-          <v-btn 
-            color="primary" 
+          <v-btn
+            color="primary"
             prepend-icon="mdi-plus"
             @click="showCreateDialog = true"
           >
@@ -200,9 +200,9 @@ async function logout() {
               </template>
 
               <template #append>
-                <v-chip 
-                  v-if="!list._synced" 
-                  size="small" 
+                <v-chip
+                  v-if="!list._synced"
+                  size="small"
                   color="warning"
                   class="mr-2"
                 >
@@ -256,8 +256,8 @@ async function logout() {
         <v-card-actions>
           <v-spacer />
           <v-btn @click="showCreateDialog = false">Abbrechen</v-btn>
-          <v-btn 
-            color="primary" 
+          <v-btn
+            color="primary"
             :disabled="!newListName.trim()"
             @click="createList"
           >
@@ -283,8 +283,8 @@ async function logout() {
         <v-card-actions>
           <v-spacer />
           <v-btn @click="showEditDialog = false">Abbrechen</v-btn>
-          <v-btn 
-            color="primary" 
+          <v-btn
+            color="primary"
             :disabled="!editingList?.name?.trim()"
             @click="updateList"
           >

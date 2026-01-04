@@ -33,7 +33,7 @@ watch(() => props.id, async (newId) => {
 
 async function createTodo() {
   if (!newTodoTitle.value.trim()) return
-  
+
   await todosStore.createTodo(newTodoTitle.value.trim())
   newTodoTitle.value = ''
 }
@@ -65,11 +65,11 @@ async function logout() {
     <v-app-bar color="primary" dark>
       <v-btn icon="mdi-arrow-left" @click="goBack" />
       <v-app-bar-title>{{ currentList?.name || 'Liste' }}</v-app-bar-title>
-      
+
       <template #append>
         <v-tooltip :text="isOnline ? 'Online' : 'Offline'">
           <template #activator="{ props: tooltipProps }">
-            <v-icon 
+            <v-icon
               v-bind="tooltipProps"
               :color="isOnline ? 'success' : 'warning'"
               class="mr-2"
@@ -79,7 +79,7 @@ async function logout() {
           </template>
         </v-tooltip>
 
-        <v-btn 
+        <v-btn
           v-if="isAuthenticated"
           icon="mdi-sync"
           :loading="loading"
@@ -87,7 +87,7 @@ async function logout() {
           @click="manualSync"
         />
 
-        <v-btn 
+        <v-btn
           v-if="isAuthenticated"
           icon="mdi-logout"
           @click="logout"
@@ -120,8 +120,8 @@ async function logout() {
               Diese Liste wurde noch nicht mit dem Server synchronisiert.
             </v-col>
             <v-col v-if="isAuthenticated && isOnline" cols="auto">
-              <v-btn 
-                color="warning" 
+              <v-btn
+                color="warning"
                 variant="elevated"
                 size="small"
                 @click="manualSync"
@@ -138,7 +138,7 @@ async function logout() {
         </template>
 
         <!-- List not found -->
-        <v-card 
+        <v-card
           v-else-if="!currentList"
           class="pa-8 text-center"
           variant="tonal"
@@ -147,8 +147,8 @@ async function logout() {
             mdi-alert-circle-outline
           </v-icon>
           <h3 class="text-h5 mb-2">Liste nicht gefunden</h3>
-          <v-btn 
-            color="primary" 
+          <v-btn
+            color="primary"
             class="mt-4"
             @click="goBack"
           >
@@ -205,9 +205,9 @@ async function logout() {
                 <v-list-item-title>{{ todo.title }}</v-list-item-title>
 
                 <template #append>
-                  <v-chip 
-                    v-if="!todo._synced" 
-                    size="x-small" 
+                  <v-chip
+                    v-if="!todo._synced"
+                    size="x-small"
                     color="warning"
                     class="mr-2"
                   >
@@ -226,7 +226,7 @@ async function logout() {
           </v-card>
 
           <!-- Empty State for Active Todos -->
-          <v-card 
+          <v-card
             v-else
             class="pa-8 text-center mb-4"
             variant="tonal"
@@ -242,7 +242,7 @@ async function logout() {
 
           <!-- Completed Todos -->
           <v-card v-if="completedTodos.length > 0">
-            <v-card-title 
+            <v-card-title
               class="text-subtitle-1 d-flex align-center"
               style="cursor: pointer"
               @click="showCompletedTodos = !showCompletedTodos"
@@ -252,7 +252,7 @@ async function logout() {
               </v-icon>
               Erledigte Aufgaben ({{ completedTodos.length }})
             </v-card-title>
-            
+
             <v-expand-transition>
               <v-list v-show="showCompletedTodos">
                 <v-list-item

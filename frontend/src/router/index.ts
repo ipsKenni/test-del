@@ -43,7 +43,7 @@ const router = createRouter({
 // Navigation Guards
 router.beforeEach(async (to, _from, next) => {
   const authStore = useAuthStore()
-  
+
   // Initialize auth state if not done
   if (!authStore.initialized) {
     await authStore.initialize()
