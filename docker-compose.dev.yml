@@ -1,18 +1,18 @@
 # =============================================================================
-# Development Configuration with Load Balancing
+# Development Configuration (Single Instances)
 # =============================================================================
-# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# Usage: docker compose -f docker-compose.dev.yml up -d
 # =============================================================================
 
 services:
   # ==========================================================================
-  # API Backend Instances (3x for load balancing)
+  # API Backend (Single Instance)
   # ==========================================================================
-  api-1:
+  api:
     build:
       context: ./backend
       dockerfile: ../docker/api/Dockerfile.dev
-    container_name: offtodo-api-1
+    container_name: offtodo-api
     restart: unless-stopped
     working_dir: /var/www/html
     volumes:
@@ -30,66 +30,9 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - JWT_SECRET=${JWT_SECRET}
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    networks:
-      - offtodo-network
-
-  api-2:
-    build:
-      context: ./backend
-      dockerfile: ../docker/api/Dockerfile.dev
-    container_name: offtodo-api-2
-    restart: unless-stopped
-    working_dir: /var/www/html
-    volumes:
-      - ./backend:/var/www/html
-      - ./docker/api/php.dev.ini:/usr/local/etc/php/conf.d/custom.ini
-    environment:
-      - APP_ENV=local
-      - APP_DEBUG=true
-      - DB_CONNECTION=mysql
-      - DB_HOST=mysql
-      - DB_PORT=3306
-      - DB_DATABASE=${DB_DATABASE:-offtodo}
-      - DB_USERNAME=${DB_USERNAME:-offtodo}
-      - DB_PASSWORD=${DB_PASSWORD:-secret}
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_SECRET=${JWT_SECRET}
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_started
-    networks:
-      - offtodo-network
-
-  api-3:
-    build:
-      context: ./backend
-      dockerfile: ../docker/api/Dockerfile.dev
-    container_name: offtodo-api-3
-    restart: unless-stopped
-    working_dir: /var/www/html
-    volumes:
-      - ./backend:/var/www/html
-      - ./docker/api/php.dev.ini:/usr/local/etc/php/conf.d/custom.ini
-    environment:
-      - APP_ENV=local
-      - APP_DEBUG=true
-      - DB_CONNECTION=mysql
-      - DB_HOST=mysql
-      - DB_PORT=3306
-      - DB_DATABASE=${DB_DATABASE:-offtodo}
-      - DB_USERNAME=${DB_USERNAME:-offtodo}
-      - DB_PASSWORD=${DB_PASSWORD:-secret}
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - JWT_SECRET=${JWT_SECRET}
+      - MAIL_MAILER=smtp
+      - MAIL_HOST=mailpit
+      - MAIL_PORT=1025
     depends_on:
       mysql:
         condition: service_healthy
@@ -99,7 +42,7 @@ services:
       - offtodo-network
 
   # ==========================================================================
-  # Nginx Load Balancer for API
+  # Nginx (API Gateway)
   # ==========================================================================
   nginx:
     image: nginx:alpine
@@ -111,75 +54,27 @@ services:
       - ./docker/nginx/default.dev.conf:/etc/nginx/conf.d/default.conf
       - ./backend/public:/var/www/html/public
     depends_on:
-      - api-1
-      - api-2
-      - api-3
+      - api
     networks:
       - offtodo-network
 
   # ==========================================================================
-  # Frontend Instances (3x behind load balancer)
+  # Frontend (Single Instance with Vite Dev Server)
   # ==========================================================================
-  frontend-1:
+  frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile.dev
-    container_name: offtodo-frontend-1
-    restart: unless-stopped
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    environment:
-      - VITE_API_URL=http://localhost:8000/api
-    command: npm run dev -- --host --port 3000
-    networks:
-      - offtodo-network
-
-  frontend-2:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.dev
-    container_name: offtodo-frontend-2
-    restart: unless-stopped
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    environment:
-      - VITE_API_URL=http://localhost:8000/api
-    command: npm run dev -- --host --port 3000
-    networks:
-      - offtodo-network
-
-  frontend-3:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.dev
-    container_name: offtodo-frontend-3
-    restart: unless-stopped
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    environment:
-      - VITE_API_URL=http://localhost:8000/api
-    command: npm run dev -- --host --port 3000
-    networks:
-      - offtodo-network
-
-  # ==========================================================================
-  # Frontend Load Balancer
-  # ==========================================================================
-  frontend-lb:
-    image: nginx:alpine
-    container_name: offtodo-frontend-lb
+    container_name: offtodo-frontend
     restart: unless-stopped
     ports:
-      - "3000:80"
+      - "3000:3000"
     volumes:
-      - ./docker/nginx/frontend.dev.conf:/etc/nginx/conf.d/default.conf
-    depends_on:
-      - frontend-1
-      - frontend-2
-      - frontend-3
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:8000/api
+    command: npm run dev -- --host --port 3000
     networks:
       - offtodo-network
 
@@ -197,6 +92,7 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
     volumes:
       - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d
     ports:
       - "3306:3306"
     healthcheck:
@@ -260,6 +156,22 @@ services:
     ports:
       - "8025:8025"
       - "1025:1025"
+    networks:
+      - offtodo-network
+
+  # ==========================================================================
+  # Adminer - Database Management
+  # ==========================================================================
+  adminer:
+    image: adminer
+    container_name: offtodo-adminer
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - ADMINER_DEFAULT_SERVER=mysql
+    depends_on:
+      - mysql
     networks:
       - offtodo-network
 

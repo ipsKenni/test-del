@@ -2,6 +2,8 @@
 
 ## Übersicht
 
+### Production Architektur (Skaliert)
+
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                           Browser / PWA                              │
@@ -16,26 +18,115 @@
                                 │ HTTPS/REST API
                                 ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│                           Nginx (Reverse Proxy)                      │
-│                    Port 80 (Dev) / Port 443 (Prod)                  │
+│                    Nginx Load Balancer (Port 80/443)                 │
+│                                                                      │
+│    ┌──────────────────────────┐    ┌──────────────────────────┐    │
+│    │   /api/* → API Backend   │    │   /* → Frontend          │    │
+│    └────────────┬─────────────┘    └────────────┬─────────────┘    │
+└─────────────────┼──────────────────────────────┼────────────────────┘
+                  │                              │
+         ┌────────┼────────┐            ┌────────┼────────┐
+         ▼        ▼        ▼            ▼        ▼        ▼
+    ┌────────┐┌────────┐┌────────┐ ┌────────┐┌────────┐┌────────┐
+    │ API-1  ││ API-2  ││ API-3  │ │Front-1 ││Front-2 ││Front-3 │
+    │PHP-FPM ││PHP-FPM ││PHP-FPM │ │ Nginx  ││ Nginx  ││ Nginx  │
+    └────┬───┘└────┬───┘└────┬───┘ └────────┘└────────┘└────────┘
+         │         │         │
+         └─────────┼─────────┘
+                   │
+    ┌──────────────┴──────────────┐
+    ▼                             ▼
+┌────────────────┐    ┌────────────────────┐
+│   MySQL 8.0    │    │      Redis         │
+│  (Persistence) │    │   (Cache/Session)  │
+└────────────────┘    └────────────────────┘
+```
+
+### Development Architektur (Single Instance)
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                           Browser                                    │
 └───────────────────────────────┬─────────────────────────────────────┘
                                 │
-                                ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                      Laravel 12 API (PHP-FPM)                        │
-│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐     │
-│  │  JWT Auth       │  │  Controllers    │  │  Policies       │     │
-│  └─────────────────┘  └─────────────────┘  └─────────────────┘     │
-│  ┌─────────────────┐  ┌─────────────────┐  ┌─────────────────┐     │
-│  │  Models         │  │  Migrations     │  │  Resources      │     │
-│  └─────────────────┘  └─────────────────┘  └─────────────────┘     │
-└────────────────┬────────────────────────────────────┬───────────────┘
-                 │                                    │
-                 ▼                                    ▼
-┌────────────────────────────┐       ┌────────────────────────────────┐
-│       MySQL 8.0            │       │          Redis                 │
-│       (Persistence)        │       │          (Cache/Session)       │
-└────────────────────────────┘       └────────────────────────────────┘
+        ┌───────────────────────┼───────────────────────┐
+        ▼                                               ▼
+┌───────────────────┐                     ┌───────────────────┐
+│  Vite Dev Server  │                     │   Nginx Gateway   │
+│   Port 3000       │                     │    Port 8000      │
+│   (Hot Reload)    │                     │                   │
+└───────────────────┘                     └─────────┬─────────┘
+                                                    │
+                                                    ▼
+                                          ┌───────────────────┐
+                                          │   Laravel API     │
+                                          │    (PHP-FPM)      │
+                                          └─────────┬─────────┘
+                                                    │
+                    ┌───────────────┬───────────────┼───────────────┐
+                    ▼               ▼               ▼               ▼
+            ┌───────────┐   ┌───────────┐   ┌───────────┐   ┌───────────┐
+            │  MySQL    │   │   Redis   │   │  Mailpit  │   │  Adminer  │
+            │   3306    │   │   6379    │   │   8025    │   │   8080    │
+            └───────────┘   └───────────┘   └───────────┘   └───────────┘
+```
+
+## Docker Compose Struktur
+
+### Production (docker-compose.yml)
+
+```yaml
+services:
+  api:          # 3 Replicas (deploy.replicas: 3)
+  frontend:     # 3 Replicas (deploy.replicas: 3)
+  nginx:        # Load Balancer
+  mysql:        # Database
+  redis:        # Cache
+  queue:        # Queue Worker
+```
+
+### Development (docker-compose.dev.yml)
+
+```yaml
+services:
+  api:          # 1 Instanz
+  frontend:     # 1 Instanz (Vite Dev Server)
+  nginx:        # API Gateway
+  mysql:        # Database
+  redis:        # Cache
+  queue:        # Queue Worker
+  mailpit:      # E-Mail Testing
+  adminer:      # DB Management
+```
+
+## Skalierung
+
+Mit `deploy.replicas` in docker-compose.yml:
+
+```yaml
+api:
+  deploy:
+    replicas: 3
+
+frontend:
+  deploy:
+    replicas: 3
+```
+
+Docker DNS balanciert automatisch zwischen allen Replicas.
+
+### Manuelles Skalieren
+
+```bash
+# API auf 5 Instanzen
+docker compose up -d --scale api=5
+
+# Frontend auf 5 Instanzen
+docker compose up -d --scale frontend=5
+
+# Mit Make
+make prod-scale-api N=5
+make prod-scale-frontend N=5
 ```
 
 ## Local-First Architektur

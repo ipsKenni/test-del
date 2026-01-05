@@ -1,5 +1,15 @@
 # Entwicklungsanleitung
 
+## Schnellstart
+
+```bash
+# Mit Make (empfohlen)
+make dev
+
+# Ohne Make
+docker compose -f docker-compose.dev.yml up -d
+```
+
 ## Lokale Entwicklung
 
 ### Backend (Laravel)
@@ -39,63 +49,127 @@ npm run dev
 
 ## Docker Entwicklung
 
-### Scaled Infrastructure (Load Balancing)
+### Development Environment
 
-Die Entwicklungsumgebung läuft mit Load Balancing:
-- **3x API Container** (api-1, api-2, api-3) hinter Nginx Load Balancer
-- **3x Frontend Container** (frontend-1, frontend-2, frontend-3) hinter Nginx Load Balancer
+Die Development-Umgebung läuft mit **einzelnen Instanzen** und zusätzlichen Dev-Tools:
 
 ```bash
-# Alle Services starten (mit Load Balancing)
+# Starten
+make dev
+# oder
 docker compose -f docker-compose.dev.yml up -d
 
-# Status aller Container prüfen
-docker compose -f docker-compose.dev.yml ps
+# Status prüfen
+make dev-ps
 
 # Logs anzeigen
-docker compose -f docker-compose.dev.yml logs -f
+make dev-logs
 
-# Logs eines spezifischen Service
-docker compose -f docker-compose.dev.yml logs -f api-1
-docker compose -f docker-compose.dev.yml logs -f nginx
-
-# In API Container einloggen (einer der 3)
-docker exec -it offtodo-api-1 sh
-
-# Artisan Befehle ausführen
-docker exec offtodo-api-1 php artisan migrate
-docker exec offtodo-api-1 php artisan tinker
-docker exec offtodo-api-1 php artisan config:clear
-
-# Frontend Container
-docker exec -it offtodo-frontend-1 sh
+# Stoppen
+make dev-down
 ```
 
-### Ports
+### Services
 
-| Service         | Port  | URL                      |
-|-----------------|-------|--------------------------|
-| Frontend (LB)   | 3000  | http://localhost:3000    |
-| API (LB)        | 8000  | http://localhost:8000    |
-| MySQL           | 3306  | localhost:3306           |
-| Redis           | 6379  | localhost:6379           |
-| Mailpit UI      | 8025  | http://localhost:8025    |
-| Mailpit SMTP    | 1025  | localhost:1025           |
+| Service | Container | Port | Beschreibung |
+|---------|-----------|------|--------------|
+| API | offtodo-api | - | Laravel PHP-FPM |
+| Nginx | offtodo-nginx | 8000 | API Gateway |
+| Frontend | offtodo-frontend | 3000 | Vite Dev Server |
+| MySQL | offtodo-mysql | 3306 | Datenbank |
+| Redis | offtodo-redis | 6379 | Cache |
+| Queue | offtodo-queue | - | Laravel Queue Worker |
+| Mailpit | offtodo-mailpit | 8025, 1025 | E-Mail Testing |
+| Adminer | offtodo-adminer | 8080 | DB Management |
 
-### Load Balancer Konfiguration
+### URLs
 
-Die Nginx Load Balancer verwenden `least_conn` Strategie:
-- [docker/nginx/default.dev.conf](../docker/nginx/default.dev.conf) - API Load Balancer
-- [docker/nginx/frontend.dev.conf](../docker/nginx/frontend.dev.conf) - Frontend Load Balancer
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:3000 |
+| API | http://localhost:8000 |
+| Adminer | http://localhost:8080 |
+| Mailpit | http://localhost:8025 |
 
-### Health Checks
+## Make Commands
 
 ```bash
-# API Health Check
-curl http://localhost:8000/health
+make help             # Alle Befehle anzeigen
 
-# Frontend Health Check
-curl http://localhost:3000/health
+# Development
+make dev              # Starten
+make dev-down         # Stoppen
+make dev-build        # Images bauen
+make dev-logs         # Logs (follow)
+make dev-logs-api     # Nur API Logs
+make dev-logs-frontend # Nur Frontend Logs
+make dev-ps           # Container Status
+make dev-restart      # Neustarten
+make dev-rebuild      # Rebuild + Restart
+
+# Laravel Artisan
+make migrate          # Migrations ausführen
+make migrate-fresh    # Fresh Migration
+make seed             # Seeder ausführen
+make fresh            # Fresh + Seed
+make test             # Tests ausführen
+make tinker           # Tinker öffnen
+make artisan CMD="cache:clear"  # Beliebiger Artisan Befehl
+
+# Shell Access
+make shell-api        # Shell in API Container
+make shell-frontend   # Shell in Frontend Container
+make shell-mysql      # MySQL CLI
+make shell-redis      # Redis CLI
+
+# Cleanup
+make clean            # Alles stoppen + Volumes löschen
+make clean-dev        # Nur Dev stoppen + Volumes
+make prune            # Ungenutzte Docker Ressourcen löschen
+
+# Installation
+make install          # Initial Setup
+make composer-install # Composer Install
+make npm-install      # NPM Install
+```
+
+## Container Shell Access
+
+```bash
+# API Container
+make shell-api
+# oder
+docker compose -f docker-compose.dev.yml exec api sh
+
+# Frontend Container
+make shell-frontend
+# oder
+docker compose -f docker-compose.dev.yml exec frontend sh
+
+# MySQL
+make shell-mysql
+# oder
+docker compose -f docker-compose.dev.yml exec mysql mysql -u offtodo -psecret offtodo
+
+# Redis
+make shell-redis
+# oder
+docker compose -f docker-compose.dev.yml exec redis redis-cli
+```
+
+## Artisan Befehle
+
+```bash
+# Mit Make
+make migrate
+make fresh
+make tinker
+make artisan CMD="route:list"
+
+# Direkt
+docker compose -f docker-compose.dev.yml exec api php artisan migrate
+docker compose -f docker-compose.dev.yml exec api php artisan tinker
+docker compose -f docker-compose.dev.yml exec api php artisan config:clear
 ```
 
 ## Code Style

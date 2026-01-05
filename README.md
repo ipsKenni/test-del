@@ -9,21 +9,23 @@ Eine moderne, typensichere ToDo-Webanwendung mit Local-First-Ansatz und PWA-Funk
 - **JWT Auth**: Sichere Authentifizierung
 - **Echtzeit-Sync**: Automatische Synchronisation mit dem Server
 - **Dark/Light Mode**: Vuetify Theme Support
+- **Skalierbar**: Production-ready mit Load Balancing
 
 ## 📁 Projektstruktur
 
 ```
 offtodo/
-├── backend/          # Laravel 12 API
-├── frontend/         # Vue 3 + Vuetify SPA
-├── docker/           # Docker Konfigurationen
-│   ├── api/          # PHP-FPM Dockerfile
-│   ├── frontend/     # Node Dockerfile
-│   ├── nginx/        # Nginx Configs
-│   └── mysql/        # MySQL Init Scripts
-├── docs/             # Dokumentation
-├── docker-compose.yml
-├── docker-compose.dev.yml
+├── backend/              # Laravel 12 API
+├── frontend/             # Vue 3 + Vuetify SPA
+├── docker/               # Docker Konfigurationen
+│   ├── api/              # PHP-FPM Dockerfile
+│   ├── frontend/         # Multi-stage Build Dockerfile
+│   ├── nginx/            # Nginx Configs (Dev & Prod)
+│   └── mysql/            # MySQL Init Scripts
+├── docs/                 # Dokumentation
+├── docker-compose.yml    # Production (skaliert)
+├── docker-compose.dev.yml # Development (single instance)
+├── Makefile              # Make Commands
 ├── .env.example
 └── README.md
 ```
@@ -48,18 +50,18 @@ offtodo/
 
 ### Infrastructure
 - Docker & Docker Compose
-- Nginx
+- Nginx (Load Balancer)
 - PWA (Workbox)
+- Multi-stage Docker Builds
 
 ## 🏃 Schnellstart
 
 ### Voraussetzungen
 
 - Docker & Docker Compose
-- Node.js 20+ (für lokale Frontend-Entwicklung)
-- PHP 8.4+ & Composer (für lokale Backend-Entwicklung)
+- Make (optional, aber empfohlen)
 
-### Mit Docker (empfohlen)
+### Mit Make (empfohlen)
 
 ```bash
 # Repository klonen
@@ -69,33 +71,71 @@ cd offtodo
 # Environment konfigurieren
 cp .env.example .env
 
-# Container starten (Development)
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# Development starten
+make dev
 
-# Migrations ausführen
-docker-compose exec api php artisan migrate --seed
-
-# JWT Secret generieren
-docker-compose exec api php artisan jwt:secret
+# Oder Production starten
+make prod
 ```
 
-Die Anwendung ist dann verfügbar unter:
-- Frontend: http://localhost:3000
-- API: http://localhost:8000
-- Mailpit: http://localhost:8025
-
-### Lokale Entwicklung (ohne Docker)
-
-#### Backend
+### Mit Docker Compose
 
 ```bash
-cd backend
-composer install
-cp .env.example .env
-php artisan key:generate
-php artisan jwt:secret
-php artisan migrate --seed
-php artisan serve
+# Development
+docker compose -f docker-compose.dev.yml up -d
+
+# Production
+docker compose up -d
+
+# Migrations ausführen
+make migrate
+# oder
+docker compose exec api php artisan migrate --seed
+```
+
+## 🌐 URLs
+
+### Development
+| Service | URL |
+|---------|-----|
+| Frontend | http://localhost:3000 |
+| API | http://localhost:8000 |
+| Adminer | http://localhost:8080 |
+| Mailpit | http://localhost:8025 |
+
+### Production
+| Service | URL |
+|---------|-----|
+| App | http://localhost |
+
+## 📋 Make Commands
+
+```bash
+make help             # Alle Befehle anzeigen
+
+# Development
+make dev              # Development starten
+make dev-down         # Development stoppen
+make dev-logs         # Logs anzeigen
+make dev-restart      # Neustarten
+
+# Production
+make prod             # Production starten
+make prod-down        # Production stoppen
+make prod-build       # Images bauen
+make prod-scale-api N=5  # API skalieren
+
+# Laravel
+make migrate          # Migrations ausführen
+make fresh            # Fresh migrate + seed
+make test             # Tests ausführen
+make tinker           # Laravel Tinker
+make artisan CMD="..."  # Artisan Befehl
+
+# Utilities
+make shell-api        # Shell in API Container
+make shell-mysql      # MySQL CLI
+make clean            # Alles stoppen + Volumes löschen
 ```
 
 #### Frontend
@@ -113,6 +153,29 @@ npm run dev
 |--------|----------|
 | admin@offtodo.local | password |
 | user@offtodo.local | password |
+
+## 🏗️ Architektur
+
+### Development vs Production
+
+| Aspekt | Development | Production |
+|--------|-------------|------------|
+| API | 1 Instanz | 3 Replicas (skalierbar) |
+| Frontend | Vite Dev Server | 3 Nginx Replicas (skalierbar) |
+| Database | MySQL + Adminer | MySQL |
+| Mail | Mailpit | - |
+| Hot Reload | ✅ | ❌ |
+| Load Balancer | ❌ | ✅ Nginx |
+
+### Skalierung (Production)
+
+```bash
+# API auf 5 Instanzen skalieren
+make prod-scale-api N=5
+
+# Frontend auf 5 Instanzen skalieren
+make prod-scale-frontend N=5
+```
 
 ## 📝 API Endpoints
 
@@ -154,13 +217,22 @@ npm run dev
 
 ```bash
 # Production Container bauen
-docker-compose build
+make prod-build
 
 # Container starten
-docker-compose up -d
+make prod
+
+# Oder manuell:
+docker compose build
+docker compose up -d
 
 # Migrations ausführen
-docker-compose exec api php artisan migrate --force
+make migrate
+# oder
+docker compose exec api php artisan migrate --force
+
+# Skalieren
+docker compose up -d --scale api=5 --scale frontend=5
 ```
 
 ## 🧪 Tests
