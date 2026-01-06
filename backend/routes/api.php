@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\SyncController;
 use App\Http\Controllers\Api\TodoController;
 use App\Http\Controllers\Api\TodoListController;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +31,13 @@ Route::prefix('auth')->group(function () {
 // Protected Routes (Require Authentication)
 // =============================================================================
 Route::middleware('auth:api')->group(function () {
+    // Sync API - Efficient batch operations
+    Route::prefix('sync')->group(function () {
+        Route::get('pull', [SyncController::class, 'pull']);      // Get all data
+        Route::post('push', [SyncController::class, 'push']);     // Send changes
+        Route::post('/', [SyncController::class, 'sync']);        // Combined sync
+    });
+
     // Todo Lists
     Route::apiResource('lists', TodoListController::class);
 

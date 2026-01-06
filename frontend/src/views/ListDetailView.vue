@@ -13,15 +13,18 @@ const todosStore = useTodosStore()
 const authStore = useAuthStore()
 
 const newTodoTitle = ref('')
-const showCompletedTodos = ref(false)
 
 const currentList = computed(() => todosStore.currentList)
 const activeTodos = computed(() => todosStore.activeTodos)
 const completedTodos = computed(() => todosStore.completedTodos)
+const deletedTodos = computed(() => todosStore.deletedTodos)
 const loading = computed(() => todosStore.loading)
 const error = computed(() => todosStore.error)
 const isOnline = computed(() => todosStore.isOnline)
 const isAuthenticated = computed(() => authStore.isAuthenticated)
+
+const showCompletedTodos = ref(false)
+const showDeletedTodos = ref(false)
 
 onMounted(async () => {
   await todosStore.loadList(props.id)
@@ -38,12 +41,20 @@ async function createTodo() {
   newTodoTitle.value = ''
 }
 
-async function completeTodo(localId: string) {
-  await todosStore.completeTodo(localId)
+async function toggleTodo(localId: string) {
+  await todosStore.toggleTodo(localId)
 }
 
 async function deleteTodo(localId: string) {
   await todosStore.deleteTodo(localId)
+}
+
+async function permanentlyDeleteTodo(localId: string) {
+  await todosStore.permanentlyDeleteTodo(localId)
+}
+
+async function restoreTodo(localId: string) {
+  await todosStore.restoreTodo(localId)
 }
 
 function goBack() {
@@ -95,10 +106,10 @@ async function logout() {
       </template>
     </v-app-bar>
 
-    <v-main class="flex-grow-1 overflow-hidden">
+    <v-main class="grow overflow-hidden">
       <div class="d-flex flex-column h-100">
         <!-- Static Header Section -->
-        <div class="flex-shrink-0 pa-4 pb-0">
+        <div class="shrink-0 pa-4 pb-0">
           <!-- Error Alert -->
           <v-alert
             v-if="error"
@@ -112,7 +123,7 @@ async function logout() {
 
           <!-- Not synced notice -->
           <v-alert
-            v-if="currentList && !currentList._synced"
+            v-if="currentList && !currentList.synced"
             type="warning"
             variant="tonal"
             class="mb-4"
@@ -196,13 +207,13 @@ async function logout() {
             <v-list>
               <v-list-item
                 v-for="todo in activeTodos"
-                :key="todo._localId"
+                :key="todo.localId"
               >
                 <template #prepend>
                   <v-checkbox-btn
                     :model-value="false"
                     color="success"
-                    @update:model-value="completeTodo(todo._localId!)"
+                    @update:model-value="toggleTodo(todo.localId!)"
                   />
                 </template>
 
@@ -210,7 +221,7 @@ async function logout() {
 
                 <template #append>
                   <v-chip
-                    v-if="!todo._synced"
+                    v-if="!todo.synced"
                     size="x-small"
                     color="warning"
                     class="mr-2"
@@ -222,7 +233,7 @@ async function logout() {
                     variant="text"
                     size="small"
                     color="error"
-                    @click="deleteTodo(todo._localId!)"
+                    @click="deleteTodo(todo.localId!)"
                   />
                 </template>
               </v-list-item>
@@ -245,7 +256,7 @@ async function logout() {
           </v-card>
 
           <!-- Completed Todos -->
-          <v-card v-if="completedTodos.length > 0">
+          <v-card v-if="completedTodos.length > 0" class="mb-4">
             <v-card-title
               class="text-subtitle-1 d-flex align-center"
               style="cursor: pointer"
@@ -261,14 +272,14 @@ async function logout() {
               <v-list v-show="showCompletedTodos">
                 <v-list-item
                   v-for="todo in completedTodos"
-                  :key="todo._localId"
+                  :key="todo.localId"
                   class="text-decoration-line-through text-grey"
                 >
                   <template #prepend>
                     <v-checkbox-btn
                       :model-value="true"
                       color="success"
-                      disabled
+                      @update:model-value="toggleTodo(todo.localId!)"
                     />
                   </template>
 
@@ -280,7 +291,57 @@ async function logout() {
                       variant="text"
                       size="small"
                       color="error"
-                      @click="deleteTodo(todo._localId!)"
+                      @click="deleteTodo(todo.localId!)"
+                    />
+                  </template>
+                </v-list-item>
+              </v-list>
+            </v-expand-transition>
+          </v-card>
+
+          <!-- Deleted Todos (Trash) -->
+          <v-card v-if="deletedTodos.length > 0">
+            <v-card-title
+              class="text-subtitle-1 d-flex align-center"
+              style="cursor: pointer"
+              @click="showDeletedTodos = !showDeletedTodos"
+            >
+              <v-icon class="mr-2">
+                {{ showDeletedTodos ? 'mdi-chevron-down' : 'mdi-chevron-right' }}
+              </v-icon>
+              <v-icon class="mr-2" color="error">mdi-delete</v-icon>
+              Papierkorb ({{ deletedTodos.length }})
+            </v-card-title>
+
+            <v-expand-transition>
+              <v-list v-show="showDeletedTodos">
+                <v-list-item
+                  v-for="todo in deletedTodos"
+                  :key="todo.localId"
+                  class="text-decoration-line-through text-grey"
+                >
+                  <template #prepend>
+                    <v-icon color="error" class="mr-2">mdi-delete-outline</v-icon>
+                  </template>
+
+                  <v-list-item-title>{{ todo.title }}</v-list-item-title>
+
+                  <template #append>
+                    <v-btn
+                      icon="mdi-restore"
+                      variant="text"
+                      size="small"
+                      color="success"
+                      title="Wiederherstellen"
+                      @click="restoreTodo(todo.localId!)"
+                    />
+                    <v-btn
+                      icon="mdi-delete-forever"
+                      variant="text"
+                      size="small"
+                      color="error"
+                      title="Endgültig löschen"
+                      @click="permanentlyDeleteTodo(todo.localId!)"
                     />
                   </template>
                 </v-list-item>

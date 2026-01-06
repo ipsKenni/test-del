@@ -1,12 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-
-const authStore = useAuthStore()
-
-onMounted(() => {
-  authStore.initialize()
-})
+// Auth initialization is handled by the router guard
 </script>
 
 <template>

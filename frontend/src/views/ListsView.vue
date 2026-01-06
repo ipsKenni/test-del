@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTodosStore } from '@/stores/todos'
 import { useAuthStore } from '@/stores/auth'
+import UploadDialog from '@/components/UploadDialog.vue'
 
 const router = useRouter()
 const todosStore = useTodosStore()
@@ -20,6 +21,8 @@ const loading = computed(() => todosStore.loading)
 const error = computed(() => todosStore.error)
 const isOnline = computed(() => todosStore.isOnline)
 const isAuthenticated = computed(() => authStore.isAuthenticated)
+const showUploadDialog = computed(() => todosStore.showMergeDialog)
+const uploadCandidates = computed(() => todosStore.mergeCandidates)
 
 onMounted(async () => {
   await todosStore.loadLists()
@@ -69,7 +72,15 @@ async function manualSync() {
 
 async function logout() {
   await authStore.logout()
-  router.push({ name: 'login' })
+  router.push({ name: 'index' })
+}
+
+async function handleUploadConfirm(selectedListIds: string[]) {
+  await todosStore.uploadSelectedLists(selectedListIds)
+}
+
+function handleUploadCancel() {
+  todosStore.cancelMerge()
 }
 </script>
 
@@ -191,12 +202,12 @@ async function logout() {
             <v-list lines="two">
               <v-list-item
                 v-for="list in lists"
-                :key="list._localId"
+                :key="list.localId"
                 :title="list.name"
-                :subtitle="`${list.todos_count || 0} Aufgaben`"
+                :subtitle="`${list.todosCount || 0} Aufgaben`"
                 class="mb-2"
                 rounded
-                @click="openList(list._localId!)"
+                @click="openList(list.localId!)"
               >
                 <template #prepend>
                   <v-avatar color="primary">
@@ -206,7 +217,7 @@ async function logout() {
 
                 <template #append>
                   <v-chip
-                    v-if="!list._synced"
+                    v-if="!list.synced"
                     size="small"
                     color="warning"
                     class="mr-2"
@@ -218,14 +229,14 @@ async function logout() {
                     icon="mdi-pencil"
                     variant="text"
                     size="small"
-                    @click.stop="openEditDialog(list._localId!, list.name)"
+                    @click.stop="openEditDialog(list.localId!, list.name)"
                   />
                   <v-btn
                     icon="mdi-delete"
                     variant="text"
                     size="small"
                     color="error"
-                    @click.stop="confirmDelete(list._localId!)"
+                    @click.stop="confirmDelete(list.localId!)"
                   />
                 </template>
               </v-list-item>
@@ -316,5 +327,13 @@ async function logout() {
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <!-- Upload Dialog -->
+    <UploadDialog
+      :model-value="showUploadDialog"
+      :candidates="uploadCandidates"
+      @confirm="handleUploadConfirm"
+      @cancel="handleUploadCancel"
+    />
   </div>
 </template>

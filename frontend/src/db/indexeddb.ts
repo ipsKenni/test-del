@@ -156,6 +156,11 @@ class IndexedDBManager {
     }
   }
 
+  // Hard delete - actually removes from database (used for sync cleanup)
+  async hardDeleteTodoList(localId: string): Promise<void> {
+    await this.transaction('todoLists', 'readwrite', (store) => store.delete(localId))
+  }
+
   async clearTodoLists(): Promise<void> {
     await this.transaction('todoLists', 'readwrite', (store) => store.clear())
   }
@@ -176,6 +181,35 @@ class IndexedDBManager {
         resolve(todos)
       }
       request.onerror = () => reject(request.error)
+    })
+  }
+
+  // Get deleted todos (for trash/recycle bin)
+  async getDeletedTodos(): Promise<Todo[]> {
+    const db = await this.getDB()
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction('todos', 'readonly')
+      const store = transaction.objectStore('todos')
+      const request = store.getAll()
+
+      request.onsuccess = () => {
+        const todos = request.result.filter((todo: Todo) => todo._deleted === true)
+        resolve(todos)
+      }
+      request.onerror = () => reject(request.error)
+    })
+  }
+
+  // Get deleted todos for a specific list
+  async getDeletedTodosByListId(listLocalId: string): Promise<Todo[]> {
+    const deletedTodos = await this.getDeletedTodos()
+    const list = await this.getTodoList(listLocalId)
+    
+    return deletedTodos.filter((todo) => {
+      if (todo.todo_list_id === listLocalId) return true
+      if (list?.id && (todo.todo_list_id === list.id || todo.todo_list_id === String(list.id))) return true
+      if (list?.id && typeof list.id === 'number' && todo.todo_list_id === list.id) return true
+      return false
     })
   }
 
@@ -242,6 +276,11 @@ class IndexedDBManager {
     }
   }
 
+  // Hard delete - actually removes from database (used for sync cleanup)
+  async hardDeleteTodo(localId: string): Promise<void> {
+    await this.transaction('todos', 'readwrite', (store) => store.delete(localId))
+  }
+
   async clearTodos(): Promise<void> {
     await this.transaction('todos', 'readwrite', (store) => store.clear())
   }
@@ -277,17 +316,36 @@ class IndexedDBManager {
 
   // Clear all synced data (but keep unsynced local changes)
   async clearSyncedData(): Promise<void> {
-    // Clear synced lists
-    const lists = await this.getAllTodoLists()
-    for (const list of lists) {
-      if (list._synced) {
+    const db = await this.getDB()
+    
+    // Clear synced lists - get ALL entries, not just non-deleted
+    const listsPromise = new Promise<TodoList[]>((resolve, reject) => {
+      const transaction = db.transaction('todoLists', 'readonly')
+      const store = transaction.objectStore('todoLists')
+      const request = store.getAll()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    
+    const allLists = await listsPromise
+    for (const list of allLists) {
+      if (list._synced && list._localId) {
         await this.transaction('todoLists', 'readwrite', (store) => store.delete(list._localId!))
       }
     }
-    // Clear synced todos
-    const todos = await this.getAllTodos()
-    for (const todo of todos) {
-      if (todo._synced) {
+    
+    // Clear synced todos - get ALL entries, not just non-deleted
+    const todosPromise = new Promise<Todo[]>((resolve, reject) => {
+      const transaction = db.transaction('todos', 'readonly')
+      const store = transaction.objectStore('todos')
+      const request = store.getAll()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    
+    const allTodos = await todosPromise
+    for (const todo of allTodos) {
+      if (todo._synced && todo._localId) {
         await this.transaction('todos', 'readwrite', (store) => store.delete(todo._localId!))
       }
     }

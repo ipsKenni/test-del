@@ -82,10 +82,10 @@ export default defineConfig({
     port: 3000,
     host: true,
     hmr: {
-      // Für Zugriff von externen IPs
+      // Für Docker: clientPort muss der exponierte Port sein
       protocol: 'ws',
-      host: '0.0.0.0',
-      port: 3000,
+      host: 'localhost',
+      clientPort: 3000,
     },
     proxy: {
       '/api': {

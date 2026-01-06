@@ -1,14 +1,23 @@
 // Auth Store - Manages authentication state
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { User, LoginCredentials } from '@/types'
-import { api } from '@/api/client'
-import { db } from '@/db/indexeddb'
-import { syncService } from '@/api/sync'
+import { apiRepository } from '@/infrastructure'
+import { useTodosStore } from './todos'
+
+export interface User {
+  id: number
+  name: string
+  email: string
+}
+
+export interface LoginCredentials {
+  email: string
+  password: string
+}
 
 export const useAuthStore = defineStore('auth', () => {
-  // State - User type is partial as API may return partial data
-  const user = ref<Partial<User> | null>(null)
+  // State
+  const user = ref<User | null>(null)
   const initialized = ref(false)
   const loading = ref(false)
   const error = ref<string | null>(null)
@@ -26,25 +35,33 @@ export const useAuthStore = defineStore('auth', () => {
 
     try {
       // Check if we have a stored token
-      const token = await db.getMeta<string>('token')
+      const token = apiRepository.getToken()
+      console.log('auth.initialize: Token found:', !!token)
+      const todosStore = useTodosStore()
       if (token) {
-        api.setToken(token)
         // Try to get user info from server
         if (navigator.onLine) {
           try {
-            const userData = await api.getMe()
+            const userData = await apiRepository.getUser()
+            console.log('auth.initialize: User data fetched:', userData)
             user.value = userData
-          } catch {
+            // Trigger initial sync after successful auth restore
+            await todosStore.initialSync()
+          } catch (err) {
+            console.error('auth.initialize: Failed to get user, token might be expired:', err)
             // Token might be expired
-            api.setToken(null)
+            apiRepository.setToken(null)
+            user.value = null
+            // Token ungültig: gesyncte Daten entfernen
+            await todosStore.clearSyncedData()
           }
         } else {
-          // Offline - load user from local storage
-          const storedUser = await db.getMeta<User>('user')
-          if (storedUser) {
-            user.value = storedUser
-          }
+          // Offline - wir haben ein Token, können es aber nicht prüfen
+          user.value = { id: 0, name: 'Offline User', email: '' } as User
         }
+      } else {
+        // Kein Token: gesyncte Daten entfernen
+        await todosStore.clearSyncedData()
       }
     } catch (err) {
       console.error('Auth initialization error:', err)
@@ -59,26 +76,44 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = null
 
     try {
-      await api.login(credentials)
-      const userData = await api.getMe()
-      user.value = userData
+      console.log('auth.login: Attempting login...')
+      const response = await apiRepository.login(credentials.email, credentials.password)
+      console.log('auth.login: Login successful, user:', response.user)
+      user.value = response.user
 
-      // Store user locally for offline access
-      await db.setMeta('user', userData)
-
-      // Clear old synced data before fresh sync
-      await db.clearSyncedData()
-
-      // Start auto sync
-      syncService.startAutoSync()
-
-      // Initial sync
-      await syncService.sync()
+      // Trigger initial sync with merge dialog if needed
+      console.log('auth.login: Triggering initialSync...')
+      const todosStore = useTodosStore()
+      await todosStore.initialSync()
+      console.log('auth.login: initialSync completed')
 
       return true
     } catch (err: unknown) {
-      const axiosError = err as { response?: { data?: { error?: string } } }
-      error.value = axiosError.response?.data?.error || 'Anmeldung fehlgeschlagen'
+      const errorObj = err as { message?: string }
+      error.value = errorObj.message || 'Anmeldung fehlgeschlagen'
+      console.error('auth.login: Error:', err)
+      return false
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function register(name: string, email: string, password: string): Promise<boolean> {
+    loading.value = true
+    error.value = null
+
+    try {
+      const response = await apiRepository.register(name, email, password)
+      user.value = response.user
+
+      // Trigger initial sync with merge dialog if needed
+      const todosStore = useTodosStore()
+      await todosStore.initialSync()
+
+      return true
+    } catch (err: unknown) {
+      const errorObj = err as { message?: string }
+      error.value = errorObj.message || 'Registrierung fehlgeschlagen'
       return false
     } finally {
       loading.value = false
@@ -89,33 +124,30 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
 
     try {
-      await api.logout()
+      await apiRepository.logout()
     } catch {
       // Ignore logout errors
     } finally {
       user.value = null
-      await db.deleteMeta('user')
-      syncService.stopAutoSync()
       loading.value = false
-    }
-  }
-
-  async function refreshToken(): Promise<boolean> {
-    try {
-      await api.refresh()
-      return true
-    } catch {
-      // Token refresh failed - logout
-      await logout()
-      return false
+      
+      // Clear only synced data on logout, keep unsynced local data
+      const todosStore = useTodosStore()
+      await todosStore.clearSyncedData()
+      
+      // Clear last sync time
+      localStorage.removeItem('last_sync_time')
     }
   }
 
   // Listen for auth expiration events
   if (typeof window !== 'undefined') {
-    window.addEventListener('auth:expired', () => {
+    window.addEventListener('auth:expired', async () => {
       user.value = null
       error.value = 'Sitzung abgelaufen. Bitte erneut anmelden.'
+      // Gesyncte Daten entfernen
+      const todosStore = useTodosStore()
+      await todosStore.clearSyncedData()
     })
   }
 
@@ -131,7 +163,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Actions
     initialize,
     login,
+    register,
     logout,
-    refreshToken,
   }
 })

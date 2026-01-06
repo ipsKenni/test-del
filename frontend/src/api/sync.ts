@@ -1,7 +1,7 @@
 // Sync Service - Handles synchronization between IndexedDB and API
 import { db } from '@/db/indexeddb'
 import { api } from '@/api/client'
-import type { TodoList, Todo, SyncOperation, SyncResult } from '@/types'
+import type { TodoList, Todo, SyncResult } from '@/types'
 
 class SyncService {
   private isSyncing = false
@@ -9,7 +9,6 @@ class SyncService {
   private online = navigator.onLine
 
   constructor() {
-    // Listen for online/offline events
     window.addEventListener('online', () => {
       this.online = true
       this.sync()
@@ -24,7 +23,7 @@ class SyncService {
   }
 
   // ==========================================================================
-  // Local Operations (with sync queue)
+  // Local Operations
   // ==========================================================================
 
   async createListLocally(name: string): Promise<TodoList> {
@@ -32,7 +31,7 @@ class SyncService {
     const localId = db.generateUUID()
 
     const todoList: TodoList = {
-      id: localId, // Use local ID until synced
+      id: localId,
       name,
       todos_count: 0,
       created_at: now,
@@ -42,18 +41,6 @@ class SyncService {
     }
 
     await db.saveTodoList(todoList)
-
-    // Add to sync queue if authenticated
-    if (api.isAuthenticated()) {
-      await db.addToSyncQueue({
-        type: 'create',
-        entity: 'todoList',
-        localId,
-        data: { name },
-        timestamp: Date.now(),
-      })
-    }
-
     return todoList
   }
 
@@ -61,22 +48,24 @@ class SyncService {
     const todoList = await db.getTodoList(localId)
     if (!todoList) return undefined
 
-    todoList.name = name
-    todoList.updated_at = new Date().toISOString()
-    todoList._synced = false
-
-    await db.saveTodoList(todoList)
-
-    if (api.isAuthenticated() && typeof todoList.id === 'number') {
-      await db.addToSyncQueue({
-        type: 'update',
-        entity: 'todoList',
-        localId,
-        data: { id: todoList.id, name },
-        timestamp: Date.now(),
-      })
+    // If synced and online, update on server first
+    if (this.isOnline() && todoList._synced && typeof todoList.id === 'number') {
+      try {
+        await api.updateList(todoList.id, name)
+      } catch (error) {
+        console.error('Failed to update list on server:', error)
+        // Continue with local update anyway
+      }
     }
 
+    todoList.name = name
+    todoList.updated_at = new Date().toISOString()
+    // Keep synced status if it was synced
+    if (typeof todoList.id !== 'number') {
+      todoList._synced = false
+    }
+
+    await db.saveTodoList(todoList)
     return todoList
   }
 
@@ -84,23 +73,22 @@ class SyncService {
     const todoList = await db.getTodoList(localId)
     if (!todoList) return
 
-    await db.deleteTodoList(localId)
-
-    if (api.isAuthenticated() && typeof todoList.id === 'number') {
-      await db.addToSyncQueue({
-        type: 'delete',
-        entity: 'todoList',
-        localId,
-        data: { id: todoList.id },
-        timestamp: Date.now(),
-      })
+    // If synced and online, delete on server first
+    if (this.isOnline() && todoList._synced && typeof todoList.id === 'number') {
+      try {
+        await api.deleteList(todoList.id)
+      } catch (error) {
+        console.error('Failed to delete list on server:', error)
+        // Continue with local delete anyway
+      }
     }
+
+    await db.deleteTodoList(localId)
   }
 
   async createTodoLocally(listLocalId: string, title: string): Promise<Todo> {
     const now = new Date().toISOString()
     const localId = db.generateUUID()
-
     const todoList = await db.getTodoList(listLocalId)
 
     const todo: Todo = {
@@ -117,20 +105,9 @@ class SyncService {
 
     await db.saveTodo(todo)
 
-    // Update list count
     if (todoList) {
       todoList.todos_count = (todoList.todos_count || 0) + 1
       await db.saveTodoList(todoList)
-    }
-
-    if (api.isAuthenticated() && typeof todoList?.id === 'number') {
-      await db.addToSyncQueue({
-        type: 'create',
-        entity: 'todo',
-        localId,
-        data: { list_id: todoList.id, title },
-        timestamp: Date.now(),
-      })
     }
 
     return todo
@@ -140,28 +117,27 @@ class SyncService {
     const todo = await db.getTodo(localId)
     if (!todo) return undefined
 
+    // If synced and online, complete on server first
+    if (this.isOnline() && todo._synced && typeof todo.id === 'number') {
+      try {
+        await api.completeTodo(todo.id)
+      } catch (error) {
+        console.error('Failed to complete todo on server:', error)
+        // Continue with local update anyway
+      }
+    }
+
     todo.completed_at = new Date().toISOString()
     todo.is_completed = true
-    todo._synced = false
+    todo._synced = typeof todo.id === 'number' // Keep synced if it was synced
 
     await db.saveTodo(todo)
 
-    // Update list count
     const lists = await db.getAllTodoLists()
     const list = lists.find(l => l.id === todo.todo_list_id || l._localId === todo.todo_list_id)
     if (list) {
       list.todos_count = Math.max(0, (list.todos_count || 1) - 1)
       await db.saveTodoList(list)
-    }
-
-    if (api.isAuthenticated() && typeof todo.id === 'number') {
-      await db.addToSyncQueue({
-        type: 'complete',
-        entity: 'todo',
-        localId,
-        data: { id: todo.id },
-        timestamp: Date.now(),
-      })
     }
 
     return todo
@@ -171,17 +147,17 @@ class SyncService {
     const todo = await db.getTodo(localId)
     if (!todo) return
 
-    await db.deleteTodo(localId)
-
-    if (api.isAuthenticated() && typeof todo.id === 'number') {
-      await db.addToSyncQueue({
-        type: 'delete',
-        entity: 'todo',
-        localId,
-        data: { id: todo.id },
-        timestamp: Date.now(),
-      })
+    // If synced and online, delete on server first
+    if (this.isOnline() && todo._synced && typeof todo.id === 'number') {
+      try {
+        await api.deleteTodo(todo.id)
+      } catch (error) {
+        console.error('Failed to delete todo on server:', error)
+        // Continue with local delete anyway
+      }
     }
+
+    await db.deleteTodo(localId)
   }
 
   // ==========================================================================
@@ -203,10 +179,10 @@ class SyncService {
     this.isSyncing = true
 
     try {
-      // 1. Push local changes to server
-      await this.pushLocalChanges(result)
+      // 1. Push unsynced local data to server
+      await this.pushUnsyncedData(result)
 
-      // 2. Pull server data
+      // 2. Pull server data (replaces all synced local data)
       await this.pullServerData()
 
       result.success = result.failed === 0
@@ -220,125 +196,96 @@ class SyncService {
     return result
   }
 
-  private async pushLocalChanges(result: SyncResult): Promise<void> {
-    const queue = await db.getSyncQueue()
+  private async pushUnsyncedData(result: SyncResult): Promise<void> {
+    // Get all unsynced lists
+    const allLists = await db.getAllTodoLists()
+    const unsyncedLists = allLists.filter(list => !list._synced && typeof list.id === 'string')
 
-    for (const operation of queue) {
+    for (const list of unsyncedLists) {
       try {
-        await this.processOperation(operation)
-        await db.removeFromSyncQueue(operation.localId)
+        // Create on server
+        const serverList = await api.createList(list.name)
+        
+        // Update local with server ID
+        list.id = serverList.id
+        list._synced = true
+        await db.saveTodoList(list)
+        
         result.synced++
-      } catch (error) {
-        // Bei 404 Fehlern: Operation aus Queue entfernen (Item existiert nicht mehr)
-        const axiosError = error as { response?: { status?: number } }
-        if (axiosError.response?.status === 404) {
-          console.warn(`Sync: Item not found (404), removing from queue: ${operation.entity} ${operation.type}`)
-          await db.removeFromSyncQueue(operation.localId)
-          result.synced++
-        } else {
-          result.failed++
-          result.errors.push(
-            `Failed to sync ${operation.entity} (${operation.type}): ${error instanceof Error ? error.message : 'Unknown error'}`
-          )
-        }
-      }
-    }
-  }
 
-  private async processOperation(operation: SyncOperation): Promise<void> {
-    switch (operation.entity) {
-      case 'todoList':
-        await this.processTodoListOperation(operation)
-        break
-      case 'todo':
-        await this.processTodoOperation(operation)
-        break
-    }
-  }
-
-  private async processTodoListOperation(operation: SyncOperation): Promise<void> {
-    const data = operation.data as Partial<TodoList> & { name?: string; id?: number }
-
-    switch (operation.type) {
-      case 'create': {
-        const serverList = await api.createList(data.name!)
-        // Update local record with server ID
-        const localList = await db.getTodoList(operation.localId)
-        if (localList) {
-          localList.id = serverList.id
-          localList._synced = true
-          await db.saveTodoList(localList)
-        }
-        break
-      }
-      case 'update':
-        if (typeof data.id === 'number') {
-          await api.updateList(data.id, data.name!)
-        }
-        break
-      case 'delete':
-        if (typeof data.id === 'number') {
-          await api.deleteList(data.id)
-        }
-        break
-    }
-  }
-
-  private async processTodoOperation(operation: SyncOperation): Promise<void> {
-    const data = operation.data as Partial<Todo> & { list_id?: number; id?: number; title?: string }
-
-    switch (operation.type) {
-      case 'create': {
-        if (typeof data.list_id === 'number') {
-          const serverTodo = await api.createTodo(data.list_id, data.title!)
-          // Update local record with server ID
-          const localTodo = await db.getTodo(operation.localId)
-          if (localTodo) {
-            localTodo.id = serverTodo.id
-            localTodo._synced = true
-            await db.saveTodo(localTodo)
+        // Now sync todos for this list
+        const listTodos = await db.getTodosByListId(list._localId!)
+        for (const todo of listTodos) {
+          if (!todo._synced && typeof todo.id === 'string') {
+            try {
+              const serverTodo = await api.createTodo(serverList.id as number, todo.title)
+              todo.id = serverTodo.id
+              todo.todo_list_id = serverList.id as number
+              todo._synced = true
+              await db.saveTodo(todo)
+              result.synced++
+            } catch (todoError) {
+              result.failed++
+              result.errors.push(`Failed to sync todo: ${todo.title}`)
+            }
           }
         }
-        break
+      } catch (error) {
+        result.failed++
+        result.errors.push(`Failed to sync list: ${list.name}`)
       }
-      case 'complete':
-        if (typeof data.id === 'number') {
-          await api.completeTodo(data.id)
+    }
+
+    // Sync todos for already-synced lists
+    const syncedLists = allLists.filter(list => list._synced && typeof list.id === 'number')
+    for (const list of syncedLists) {
+      const listTodos = await db.getTodosByListId(list._localId!)
+      for (const todo of listTodos) {
+        if (!todo._synced && typeof todo.id === 'string') {
+          try {
+            const serverTodo = await api.createTodo(list.id as number, todo.title)
+            todo.id = serverTodo.id
+            todo.todo_list_id = list.id as number
+            todo._synced = true
+            await db.saveTodo(todo)
+            result.synced++
+          } catch (todoError) {
+            result.failed++
+            result.errors.push(`Failed to sync todo: ${todo.title}`)
+          }
         }
-        break
-      case 'delete':
-        if (typeof data.id === 'number') {
-          await api.deleteTodo(data.id)
-        }
-        break
+      }
     }
   }
 
   private async pullServerData(): Promise<void> {
-    // Fetch all lists from server
+    // Clear all synced data first
+    await db.clearSyncedData()
+
+    // Fetch and save server data
     const serverLists = await api.getLists()
 
-    // Merge: Server-Daten mit lokalen Daten synchronisieren
     for (const serverList of serverLists) {
       const listToSave: TodoList = {
         ...serverList,
+        _localId: db.generateUUID(),
         _synced: true,
         _deleted: false,
       }
 
-      // Upsert: aktualisiert existierende oder erstellt neue
-      await db.upsertTodoListByServerId(listToSave)
+      await db.saveTodoList(listToSave)
 
-      // Fetch todos for each list
+      // Fetch todos for this list
       const serverTodos = await api.getTodos(serverList.id as number)
+      
       for (const serverTodo of serverTodos) {
         const todoToSave: Todo = {
           ...serverTodo,
+          _localId: db.generateUUID(),
           _synced: true,
           _deleted: false,
         }
-        // Upsert: aktualisiert existierende oder erstellt neue
-        await db.upsertTodoByServerId(todoToSave)
+        await db.saveTodo(todoToSave)
       }
     }
   }
@@ -348,7 +295,6 @@ class SyncService {
   // ==========================================================================
 
   async loadInitialData(): Promise<{ lists: TodoList[]; isFromServer: boolean }> {
-    // Try to load from server first
     if (this.isOnline()) {
       try {
         await this.sync()
@@ -359,7 +305,6 @@ class SyncService {
       }
     }
 
-    // Fall back to local data
     const lists = await db.getAllTodoLists()
     return { lists, isFromServer: false }
   }
@@ -387,6 +332,5 @@ class SyncService {
   }
 }
 
-// Singleton instance
 export const syncService = new SyncService()
 export default syncService

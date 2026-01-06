@@ -9,7 +9,9 @@ import type {
 } from '@/types'
 import { db } from '@/db/indexeddb'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
+// In production, use relative URL so nginx can proxy to backend
+// In development, use VITE_API_URL from .env (e.g., http://localhost:8000/api)
+const API_BASE_URL = import.meta.env.PROD ? '/api' : (import.meta.env.VITE_API_URL || 'http://localhost:8000/api')
 
 class ApiClient {
   private client: AxiosInstance
