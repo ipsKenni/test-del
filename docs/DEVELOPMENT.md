@@ -40,12 +40,30 @@ cd frontend
 # Dependencies installieren
 npm install
 
-# Environment konfigurieren
-cp .env.example .env
+# Environment konfigurieren (bereits vorhanden)
+# .env.dev für Development
+# .env.production für Production
 
 # Dev Server starten
 npm run dev
 ```
+
+## Architektur verstehen
+
+### DDD-Schichten
+
+- **Domain**: Business-Logik (Entities, Value Objects)
+- **Application**: Use Cases (Services)
+- **Infrastructure**: Externe Abhängigkeiten (Repositories)
+- **Presentation**: UI (Views, Stores)
+
+### Wichtige Dateien
+
+- `src/domain/`: Business-Entities
+- `src/application/services/`: Business-Services
+- `src/infrastructure/repositories/`: Daten-Zugriff
+- `src/stores/`: Pinia State-Management
+- `src/views/`: Vue-Komponenten
 
 ## Docker Entwicklung
 

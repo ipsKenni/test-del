@@ -1,10 +1,13 @@
 # OffTodo - Offline-First ToDo Application
 
-Eine moderne, typensichere ToDo-Webanwendung mit Local-First-Ansatz und PWA-Funktionalität.
+Eine moderne, typensichere ToDo-Webanwendung mit Local-First-Ansatz, DDD-Architektur und PWA-Funktionalität.
 
 ## 🚀 Features
 
 - **Local-First**: Arbeite offline, synchronisiere wenn online
+- **Batch-Sync**: Effiziente Synchronisation mit minimalen API-Requests
+- **DDD-Architektur**: Domain-Driven Design mit klarer Trennung der Schichten
+- **Merge-Handling**: Intelligente Konfliktlösung bei parallelen Änderungen
 - **PWA**: Installierbar auf Desktop und Mobile
 - **JWT Auth**: Sichere Authentifizierung
 - **Echtzeit-Sync**: Automatische Synchronisation mit dem Server
@@ -16,7 +19,21 @@ Eine moderne, typensichere ToDo-Webanwendung mit Local-First-Ansatz und PWA-Funk
 ```
 offtodo/
 ├── backend/              # Laravel 12 API
+│   ├── app/
+│   │   ├── Http/Controllers/Api/
+│   │   │   └── SyncController.php  # Batch-Sync API
+│   └── routes/api.php
 ├── frontend/             # Vue 3 + Vuetify SPA
+│   ├── src/
+│   │   ├── domain/       # Domain Layer (Entities, Value Objects)
+│   │   ├── infrastructure/ # Infrastructure Layer (Repositories)
+│   │   ├── application/  # Application Layer (Services)
+│   │   ├── stores/       # Pinia Stores
+│   │   ├── views/        # Vue Views
+│   │   └── components/   # Vue Components
+│   ├── .env.dev          # Development Config
+│   ├── .env.production   # Production Config
+│   └── vite.config.ts
 ├── docker/               # Docker Konfigurationen
 │   ├── api/              # PHP-FPM Dockerfile
 │   ├── frontend/         # Multi-stage Build Dockerfile
@@ -26,7 +43,6 @@ offtodo/
 ├── docker-compose.yml    # Production (skaliert)
 ├── docker-compose.dev.yml # Development (single instance)
 ├── Makefile              # Make Commands
-├── .env.example
 └── README.md
 ```
 
@@ -45,6 +61,7 @@ offtodo/
 - Vuetify 3
 - Pinia
 - Vue Router 4
+- **DDD-Architektur**: Domain, Infrastructure, Application Layer
 - IndexedDB (Custom Implementation)
 - Vite 7
 

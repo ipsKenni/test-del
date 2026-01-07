@@ -1,6 +1,25 @@
-# OffTodo Architektur
+## Frontend Architektur (DDD)
 
-## Übersicht
+### Domain Layer
+- **Entities**: Todo, TodoList (Business Objects)
+- **Value Objects**: SyncOperation, MergeConflict
+- **Business Rules**: Validierung, Status-Übergänge
+
+### Application Layer
+- **Services**: TodoListService, SyncService
+- **Use Cases**: CRUD-Operationen, Synchronisation, Merge-Handling
+- **Application Logic**: Orchestrierung der Domain-Objekte
+
+### Infrastructure Layer
+- **Repositories**: ApiRepository, LocalStorageRepository
+- **External APIs**: HTTP-Client, IndexedDB
+- **Adapters**: Daten-Transformation, Error-Handling
+
+### Presentation Layer
+- **Views**: Vue-Komponenten (ListsView, ListDetailView)
+- **Stores**: Pinia (todos, auth)
+- **Router**: Vue Router
+- **UI Framework**: Vuetify
 
 ### Production Architektur (Skaliert)
 
